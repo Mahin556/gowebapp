@@ -1,0 +1,144 @@
+name: CI/CD
+
+on: 
+  workflow_dispatch:
+  push:
+    branches:
+      - modules
+    paths-ignore:
+      - 'README.md'
+
+env: 
+  REGISTRY: docker.io
+  SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+  IMAGE_NAME: ${{ secrets.DOCKER_USERNAME }}/gowebapp
+  IMAGE_TAG: ${{ github.run_id }}
+
+jobs:
+
+  build: 
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4.1.7 
+
+    - name: Setting Up Go 1.21
+      uses: actions/setup-go@v6
+      with: 
+        go-version: 1.21
+        cache: true
+    
+    - name: Build 
+      run: go build -o gowebapp
+
+    - name: Test
+      run: go test ./
+
+  Code-Quality:
+    runs-on: ubuntu-latest
+    needs: build
+    
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Run golang-lint
+      uses: golangci/golangci-lint-action@v6
+      with:
+        version: v1.56.2
+
+  Docker-Image-Push: 
+    runs-on: ubuntu-latest
+
+    needs: Code-Quality
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Setup Docker Buildx
+      uses: docker/setup-buildx-action@v3.5.0
+
+    - name: Login to Dockerhub
+      uses: docker/login-action@v3
+      with: 
+        username: ${{ secrets.DOCKER_USERNAME }}
+        password: ${{ secrets.DOCKER_TOKEN }}
+
+    - name: Build and push
+      uses: docker/build-push-action@v6.5.0
+      with:
+        context: .
+        file: ./Dockerfile
+        push: true
+        platforms: linux/amd64,linux/arm64
+        tags: |
+          ${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}
+          ${{ env.IMAGE_NAME }}:latest
+
+  Image-Scanning:
+    runs-on: ubuntu-latest
+    needs: Docker-Image-Push
+      
+    steps:
+    - name: Login to Dockerhub
+      uses: docker/login-action@v3
+      with: 
+        username: ${{ secrets.DOCKER_USERNAME }}
+        password: ${{ secrets.DOCKER_TOKEN }}
+        
+    - name: Docker Scout
+      id: docker-scout
+      uses: docker/scout-action@v1
+      with:
+        command: cves,recommendations
+        image: ${{ steps.meta.outputs.tags }}
+        #to: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.COMPARE_TAG }}
+        ignore-unchanged: true
+        only-severities: critical,high
+        write-comment: true
+        github-token: ${{ secrets.GITHUB_TOKEN }}
+
+  helm-update:
+    needs: Image-Scanning
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Clone Helm repo
+      uses: actions/checkout@v4
+      with:
+        repository: mahinraza/helm-charts
+        token: ${{ secrets.REPO_PAT }}
+        ref: gh-pages
+
+    - name: Update image tag
+      run: |
+        sed -i "s/tag:.*/tag: \"${{ env.IMAGE_TAG }}\"/" values.yaml
+
+    - name: Commit & Push changes
+      run: |
+        git config --global user.email "mahinraza317@gmail.com"
+        git config --global user.name "mahinraza"
+        git add values.yaml
+        git commit -m "Update image tag to ${{ env.IMAGE_TAG }}"
+        git push
+
+  slack-notification:
+    runs-on: ubuntu-latest
+    needs: [build, Code-Quality, Docker-Image-Push, Image-Scanning, helm-update]
+    
+    if: always()
+
+    steps:
+    - name: Slack Notification
+      uses: act10ns/slack@v1
+      with:
+        status: ${{ job.status }}
+        text: |
+          🚀 Workflow: ${{ github.workflow }}
+          🔢 Run ID: ${{ github.run_id }}
+          📦 Image: ${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}
+          🌿 Branch: ${{ github.ref_name }}
+          👤 Author: ${{ github.actor }}
+        channel: '#new-channel'
