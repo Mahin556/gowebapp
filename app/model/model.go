@@ -4,7 +4,7 @@ import (
 	"database/sql"
 	"errors"
 
-	"gopkg.in/mgo.v2"
+	mgo "gopkg.in/mgo.v2"
 )
 
 var (
