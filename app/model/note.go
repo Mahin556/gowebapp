@@ -6,9 +6,7 @@ import (
 	"fmt"
 	"log"
 	"time"
-
 	"github.com/josephspurrier/gowebapp/app/shared/database"
-
 	"github.com/boltdb/bolt"
 	"gopkg.in/mgo.v2/bson"
 )
