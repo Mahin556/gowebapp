@@ -33,7 +33,7 @@ jobs:
       run: go build -o gowebapp
 
     - name: Test
-      run: go test ./...   # ✅ FIXED
+      run: go test ./...
 
   code-quality:
     runs-on: ubuntu-latest
@@ -84,10 +84,10 @@ jobs:
     - name: Docker Scout Scan
       uses: docker/scout-action@v1
       with:
-        command: cves   # ✅ FIXED
-        image: ${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}   # ✅ FIXED
+        command: cves
+        image: ${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}
         only-severities: critical,high
-        exit-code: true   # ✅ FAIL pipeline if vulnerable
+        exit-code: true
 
   helm-update:
     needs: image-scan
@@ -100,18 +100,36 @@ jobs:
         repository: mahinraza/helm-charts
         token: ${{ secrets.REPO_PAT }}
         ref: gh-pages
+        path: helm-charts  # ✅ Checkout to specific directory
 
-    - name: Update image tag
+    - name: Update image tag in values.yaml
       run: |
-        sed -i "s/tag:.*/tag: \"${{ env.IMAGE_TAG }}\"/" values.yaml
+        # ✅ Navigate to correct directory and find values.yaml
+        cd helm-charts
+        # Update values.yaml (adjust path based on your chart structure)
+        if [ -f "values.yaml" ]; then
+          sed -i "s/tag:.*/tag: \"${{ env.IMAGE_TAG }}\"/" values.yaml
+        elif [ -f "charts/gowebapp/values.yaml" ]; then
+          sed -i "s/tag:.*/tag: \"${{ env.IMAGE_TAG }}\"/" charts/gowebapp/values.yaml
+        else
+          echo "❌ values.yaml not found!"
+          exit 1
+        fi
+        cat values.yaml  # Debug: show updated values
 
     - name: Commit & Push changes
       run: |
+        cd helm-charts
         git config --global user.email "mahinraza317@gmail.com"
         git config --global user.name "mahinraza"
-        git add values.yaml
-        git commit -m "Update image tag to ${{ env.IMAGE_TAG }}"
-        git push
+        # ✅ Check if there are changes to commit
+        if git diff --quiet; then
+          echo "No changes to commit"
+        else
+          git add values.yaml
+          git commit -m "Update image tag to ${{ env.IMAGE_TAG }}"
+          git push
+        fi
 
   slack-notification:
     runs-on: ubuntu-latest
@@ -123,10 +141,12 @@ jobs:
       uses: act10ns/slack@v1
       with:
         status: ${{ job.status }}
+        webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}  # ✅ Add webhook-url
         text: |
           🚀 Workflow: ${{ github.workflow }}
           🔢 Run ID: ${{ github.run_id }}
           📦 Image: ${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}
           🌿 Branch: ${{ github.ref_name }}
           👤 Author: ${{ github.actor }}
+          ✅ Status: ${{ job.status }}
         channel: '#new-channel'
