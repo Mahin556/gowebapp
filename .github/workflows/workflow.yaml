@@ -112,7 +112,7 @@ jobs:
     - name: Update image tag in values.yaml
       run: |
         # ✅ Navigate to correct directory and find values.yaml
-        cd helm-charts
+        cd helm-charts/gowebapp
         # Update values.yaml (adjust path based on your chart structure)
         if [ -f "values.yaml" ]; then
           sed -i "s/tag:.*/tag: \"${{ env.IMAGE_TAG }}\"/" values.yaml
@@ -146,14 +146,27 @@ jobs:
     steps:
     - name: Slack Notification
       uses: act10ns/slack@v1
+      if: always()
       with:
         status: ${{ job.status }}
-        webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}  # ✅ Add webhook-url
         text: |
-          🚀 Workflow: ${{ github.workflow }}
-          🔢 Run ID: ${{ github.run_id }}
-          📦 Image: ${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}
-          🌿 Branch: ${{ github.ref_name }}
-          👤 Author: ${{ github.actor }}
-          ✅ Status: ${{ job.status }}
+          🚀 *CI/CD Pipeline Status*
+
+          📌 *Repository:* ${{ github.repository }}
+          🌿 *Branch:* ${{ github.ref_name }}
+          👤 *Author:* ${{ github.actor }}
+
+          🔢 *Run ID:* ${{ github.run_id }}
+          📦 *Image:* ${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}
+
+          ✅ *Build:* ${{ needs.build.result }}
+          🧪 *Code Quality:* ${{ needs.code-quality.result }}
+          🐳 *Docker:* ${{ needs.docker-build-push.result }}
+          🔍 *Scan:* ${{ needs.image-scan.result }}
+          📦 *Helm:* ${{ needs.helm-update.result }}
+
+          🔗 *View Workflow:* https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+          ${{ job.status == 'success' && '🎉 Pipeline Succeeded!' || '❌ Pipeline Failed!' }}
+          
         channel: '#new-channel'
