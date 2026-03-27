@@ -165,7 +165,6 @@ jobs:
           🧪 *Code Quality:* ${{ needs.code-quality.result }}
           🐳 *Docker:* ${{ needs.docker-build-push.result }}
           🔍 *Scan:* ${{ needs.image-scan.result }}
-          📦 *Helm:* ${{ needs.helm-update.result }}
 
           🔗 *View Workflow:* https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
