@@ -126,7 +126,7 @@ jobs:
 
     - name: Commit & Push changes
       run: |
-        cd helm-charts
+        cd helm-charts/gowebapp
         git config --global user.email "mahinraza317@gmail.com"
         git config --global user.name "mahinraza"
         # ✅ Check if there are changes to commit
