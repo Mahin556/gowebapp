@@ -131,7 +131,8 @@ jobs:
       run: |
         cd helm-charts/gowebapp
 
-        sed -i "s/tag:.*/tag: \"${{ env.IMAGE_TAG }}\"/" values.yaml
+        # ✅ Only updates tag line that comes after the app repository line
+        sed -i '/repository: mahinraza556\/gowebapp/{n; s/tag:.*/tag: "${{ env.IMAGE_TAG }}"/}' values.yaml
 
         echo "✅ Image tag updated to ${{ env.IMAGE_TAG }}"
         cat values.yaml
