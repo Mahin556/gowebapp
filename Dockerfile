@@ -1,7 +1,7 @@
 # Build stage 
 FROM golang:1.25-alpine AS builder
 
-# Install build dependencies 
+# Install build dependencies  
 RUN apk add --no-cache git gcc musl-dev
 
 # Set working directory
