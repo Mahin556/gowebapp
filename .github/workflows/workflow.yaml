@@ -98,115 +98,99 @@ jobs:
         only-severities: critical,high
         exit-code: true
 
-  helm-update:
-    needs: image-scan
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write  # Required for pushing to gh-pages
+helm-update:
+  needs: image-scan
+  runs-on: ubuntu-latest
+  permissions:
+    contents: write
 
-    steps:
-    - name: Clone Helm repo (gh-pages branch)
-      uses: actions/checkout@v4
-      with:
-        repository: mahinraza/helm-charts
-        token: ${{ secrets.REPO_PAT }}
-        ref: gh-pages
-        path: helm-charts
+  steps:
+  - name: Clone Helm repo (gh-pages branch)
+    uses: actions/checkout@v4
+    with:
+      repository: mahinraza/helm-charts
+      token: ${{ secrets.REPO_PAT }}
+      ref: gh-pages
+      path: helm-charts
 
-    - name: Update Chart.yaml version
-      run: |
-        cd helm-charts
-        # Increment patch version (e.g., 1.0.0 -> 1.0.1)
-        CURRENT_VERSION=$(grep 'version:' gowebapp/Chart.yaml | awk '{print $2}')
-        NEW_VERSION=$(echo $CURRENT_VERSION | awk -F. '{$NF = $NF + 1;} 1' | sed 's/ /./g')
-        sed -i "s/version:.*/version: $NEW_VERSION/" gowebapp/Chart.yaml
-        sed -i "s/appVersion:.*/appVersion: \"${{ env.IMAGE_TAG }}\"/" gowebapp/Chart.yaml
-        
-        echo "NEW_VERSION=$NEW_VERSION" >> $GITHUB_ENV
-        
-        cat gowebapp/Chart.yaml
+  - name: Update Chart.yaml version
+    run: |
+      cd helm-charts/gowebapp
 
-    - name: Package Helm Chart
-      run: |
-        # Package the chart
-        helm package helm-charts/gowebapp
-        
-        # Get the packaged chart filename
-        CHART_FILE=$(ls helm-charts/gowebapp-*.tgz | head -1)
-        echo "CHART_FILE=$CHART_FILE" >> $GITHUB_ENV
-        
-        echo "Packaged chart: $CHART_FILE"
+      CURRENT_VERSION=$(grep '^version:' Chart.yaml | awk '{print $2}')
+      NEW_VERSION=$(echo $CURRENT_VERSION | awk -F. '{$NF = $NF + 1;} 1' | sed 's/ /./g')
 
-    - name: Update Helm Repository Index
-      run: |
-        cd helm-charts
-        
-        # Download existing index.yaml if it exists
-        if [ -f "index.yaml" ]; then
-          # Backup existing index
-          cp index.yaml index.yaml.bak
-        fi
-        
-        # Re-index the repository
-        helm repo index . --url https://mahinraza.github.io/helm-charts --merge index.yaml 2>/dev/null || helm repo index . --url https://mahinraza.github.io/helm-charts
-        
-        # Show changes
-        echo "Index updated:"
-        cat index.yaml | grep -A5 "entries:"
+      sed -i "s/^version:.*/version: $NEW_VERSION/" Chart.yaml
+      sed -i "s/^appVersion:.*/appVersion: \"${{ env.IMAGE_TAG }}\"/" Chart.yaml  # ✅ appVersion = image tag
 
-    - name: Update image tag in values.yaml
-      run: |
-        # ✅ Navigate to correct directory and find values.yaml
-        cd helm-charts/gowebapp
-        # Update values.yaml (adjust path based on your chart structure)
-        if [ -f "values.yaml" ]; then
-          sed -i "s/tag:.*/tag: \"${{ env.IMAGE_TAG }}\"/" values.yaml
-        elif [ -f "charts/gowebapp/values.yaml" ]; then
-          sed -i "s/tag:.*/tag: \"${{ env.IMAGE_TAG }}\"/" charts/gowebapp/values.yaml
-        else
-          echo "❌ values.yaml not found!"
-          exit 1
-        fi
-        cat values.yaml  # Debug: show updated values
+      echo "NEW_VERSION=$NEW_VERSION" >> $GITHUB_ENV
+      echo "✅ Chart version updated to $NEW_VERSION"
+      cat Chart.yaml
 
-    - name: Commit & Push to gh-pages
-      run: |
-        cd helm-charts
-        
-        git config --global user.email "mahinraza317@gmail.com"
-        git config --global user.name "mahinraza"
-        
-        # Add all changes
-        git add .
-        git add *.tgz index.yaml
-        
-        # Check if there are changes to commit
-        if git diff --staged --quiet; then
-          echo "No changes to commit"
-        else
-          git commit -m "Release Helm chart version ${{ env.NEW_VERSION }} with image ${{ env.IMAGE_TAG }}"
-          git push origin gh-pages
-          echo "✅ Helm chart published successfully!"
-        fi
+  - name: Update image tag in values.yaml
+    run: |
+      cd helm-charts/gowebapp
 
-    - name: Create GitHub Release (optional)
-      uses: softprops/action-gh-release@v1
-      with:
-        tag_name: helm-chart-v${{ env.NEW_VERSION }}
-        name: Helm Chart v${{ env.NEW_VERSION }}
-        body: |
-          ## Helm Chart Release v${{ env.NEW_VERSION }}
-          
-          - **Image Tag:** ${{ env.IMAGE_TAG }}
-          - **Chart Version:** ${{ env.NEW_VERSION }}
-          - **App Version:** ${{ env.IMAGE_TAG }}
-          
-          ### Installation
-          ```bash
-          helm repo add gowebapp https://mahinraza.github.io/helm-charts
-          helm repo update
-          helm install gowebapp gowebapp/gowebapp --version ${{ env.NEW_VERSION }}
-          ```
+      sed -i "s/tag:.*/tag: \"${{ env.IMAGE_TAG }}\"/" values.yaml
+
+      echo "✅ Image tag updated to ${{ env.IMAGE_TAG }}"
+      cat values.yaml
+
+  - name: Package Helm Chart
+    run: |
+      cd helm-charts                                      # ✅ work inside helm-charts
+
+      helm package gowebapp                               # ✅ creates gowebapp-x.x.x.tgz here
+
+      CHART_FILE=$(ls gowebapp-*.tgz | head -1)
+      echo "CHART_FILE=$CHART_FILE" >> $GITHUB_ENV
+      echo "✅ Packaged chart: $CHART_FILE"
+
+  - name: Update Helm Repository Index
+    run: |
+      cd helm-charts                                      # ✅ same dir as the .tgz
+
+      helm repo index . \
+        --url https://mahinraza.github.io/helm-charts \
+        --merge index.yaml                                # ✅ merge with existing index
+
+      echo "✅ Index updated:"
+      cat index.yaml | grep -A5 "gowebapp"
+
+  - name: Commit & Push to gh-pages
+    run: |
+      cd helm-charts
+
+      git config --global user.email "mahinraza317@gmail.com"
+      git config --global user.name "mahinraza"
+
+      git add Chart.yaml gowebapp/Chart.yaml gowebapp/values.yaml *.tgz index.yaml
+
+      if git diff --staged --quiet; then
+        echo "No changes to commit"
+      else
+        git commit -m "Release Helm chart v${{ env.NEW_VERSION }} | image: ${{ env.IMAGE_TAG }}"
+        git push origin gh-pages
+        echo "✅ Helm chart published!"
+      fi
+
+  - name: Create GitHub Release
+    uses: softprops/action-gh-release@v1
+    with:
+      tag_name: helm-chart-v${{ env.NEW_VERSION }}
+      name: Helm Chart v${{ env.NEW_VERSION }}
+      files: helm-charts/gowebapp-${{ env.NEW_VERSION }}.tgz   # ✅ attach packaged chart
+      body: |
+        ## Helm Chart Release v${{ env.NEW_VERSION }}
+        - **Image Tag:** ${{ env.IMAGE_TAG }}
+        - **Chart Version:** ${{ env.NEW_VERSION }}
+
+        ### Installation
+        ```bash
+                helm repo add gowebapp https://mahinraza.github.io/helm-charts
+                helm repo update
+                helm install gowebapp gowebapp/gowebapp --version ${{ env.NEW_VERSION }}
+        ```
 
   slack-notification:
     runs-on: ubuntu-latest
