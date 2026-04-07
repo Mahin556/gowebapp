@@ -170,7 +170,7 @@ jobs:
         git config --global user.email "mahinraza317@gmail.com"
         git config --global user.name "mahinraza"
 
-        git add gowebapp/Chart.yaml gowebapp/values.yaml *.tgz index.yaml
+        git add gowebapp/Chart.yaml gowebapp/values.yaml *.tgz index.yaml *.bak 2>/dev/null || true
 
         if git diff --staged --quiet; then
           echo "No changes to commit"
