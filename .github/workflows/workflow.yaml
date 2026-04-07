@@ -119,7 +119,8 @@ jobs:
 
         CURRENT_VERSION=$(grep '^version:' Chart.yaml | awk '{print $2}')
         NEW_VERSION=$(echo $CURRENT_VERSION | awk -F. '{$NF = $NF + 1;} 1' | sed 's/ /./g')
-
+        
+        cp Chart.yaml Chart.yaml.$(date +%Y%m%d-%H%M%S).bak
         sed -i "s/^version:.*/version: $NEW_VERSION/" Chart.yaml
         sed -i "s/^appVersion:.*/appVersion: $NEW_VERSION/" Chart.yaml  # ✅ appVersion = image tag
 
@@ -130,6 +131,8 @@ jobs:
     - name: Update image tag in values.yaml
       run: |
         cd helm-charts/gowebapp
+
+        cp values.yaml values.yaml.$(date +%Y%m%d-%H%M%S).bak
 
         # ✅ Only updates tag line that comes after the app repository line
         sed -i '/repository: mahinraza556\/gowebapp/{n; s/tag:.*/tag: "${{ env.IMAGE_TAG }}"/}' values.yaml
@@ -150,6 +153,8 @@ jobs:
     - name: Update Helm Repository Index
       run: |
         cd helm-charts                                      # ✅ same dir as the .tgz
+
+        cp index.yaml index.yaml.$(date +%Y%m%d-%H%M%S).bak 2>/dev/null || true  # ✅ backup existing index
 
         helm repo index . \
           --url https://mahinraza.github.io/helm-charts \
