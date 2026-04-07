@@ -50,7 +50,7 @@ RUN mkdir -p /data && chown -R appuser:appuser /app /data
 # Switch to non-root user
 USER appuser
 
-# Expose port (adjust if your app uses a different port)
+# Expose port (adjust if your app uses a different port) 
 EXPOSE 8080
 
 # Run the application
