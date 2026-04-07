@@ -121,7 +121,7 @@ jobs:
         NEW_VERSION=$(echo $CURRENT_VERSION | awk -F. '{$NF = $NF + 1;} 1' | sed 's/ /./g')
 
         sed -i "s/^version:.*/version: $NEW_VERSION/" Chart.yaml
-        sed -i "s/^appVersion:.*/appVersion: \"${{ env.IMAGE_TAG }}\"/" Chart.yaml  # ✅ appVersion = image tag
+        sed -i "s/^appVersion:.*/appVersion: $NEW_VERSION/" Chart.yaml  # ✅ appVersion = image tag
 
         echo "NEW_VERSION=$NEW_VERSION" >> $GITHUB_ENV
         echo "✅ Chart version updated to $NEW_VERSION"
